@@ -57,6 +57,7 @@ if [[ ! -f "$APP_DIR/.env" ]]; then
 
   read -r -p "Your Discord user ID (recommended; Enter to claim on first login): " OWNER_ID
   [[ -z "$OWNER_ID" || "$OWNER_ID" =~ ^[0-9]{17,22}$ ]] || fail "Discord user ID must contain 17-22 digits."
+  if [[ "$PUBLIC_URL" == https://* && -z "$OWNER_ID" ]]; then fail "For a public HTTPS deployment, the owner Discord ID is required to prevent account takeover. Enable Developer Mode in Discord, copy your User ID, and rerun the installer."; fi
 
   read -r -p "Discord OAuth Client ID (Enter to configure later): " CLIENT_ID
   CLIENT_SECRET=""
