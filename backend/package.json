@@ -10,6 +10,7 @@
     "test": "vitest run",
     "lint": "tsc --noEmit -p tsconfig.json",
     "admin:create": "tsx src/admin-cli.ts",
+    "admin:ensure": "tsx src/admin-cli.ts --ensure",
     "backup": "tsx src/backup-cli.ts"
   },
   "dependencies": {
