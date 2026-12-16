@@ -2,4 +2,4 @@
 set -Eeuo pipefail
 [[ "$EUID" -eq 0 ]] || { echo "Run with sudo."; exit 1; }
 cd /opt/atyro-presence
-npm run backup --workspace backend
+runuser -u atyro -- env HOME=/home/atyro npm run backup --workspace backend
