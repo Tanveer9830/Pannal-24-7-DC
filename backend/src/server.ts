@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
+import { activity } from "./db.js";
 import { router } from "./routes.js";
 import { sessionMiddleware,requireCsrf } from "./middleware.js";
 const app=express();
@@ -29,7 +30,8 @@ app.use("/api/v1",(req,res,next)=>{
  next();
 },router);
 app.use((error:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{
- console.error(JSON.stringify({event:"http_error",method:req.method,path:req.path,message:error instanceof Error?error.message:"unknown"}));
+ console.error(JSON.stringify({event:"http_error",method:req.method,path:req.path}));
+ activity(null,"error","Unhandled HTTP error on "+req.method+" "+req.path);
  res.status(500).json({error:"Unexpected server error."});
 });
 const currentDir=path.dirname(fileURLToPath(import.meta.url));
