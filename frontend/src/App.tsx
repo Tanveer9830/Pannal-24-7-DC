@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type FormEvent} from "react";
 import {Activity,CalendarClock,Check,ChevronRight,Database,LayoutDashboard,LogOut,Menu,Radio,Settings,Shield,ShieldCheck,Users,X} from "lucide-react";
 import {api} from "./api";
 type Me={authenticated:boolean;isAdmin:boolean;user?:any;administrator?:any};
@@ -33,7 +33,7 @@ export default function App(){
   try{await api("/scheduler",{method:"PUT",body:JSON.stringify(schedule)});const v=await api<any>("/scheduler/preview");setPreview(v.preview);notify("Scheduler preferences saved.");}
   catch(e){notify(String(e));}
  }
- async function adminLogin(e:React.FormEvent){
+ async function adminLogin(e:FormEvent){
   e.preventDefault();try{await api("/admin/login",{method:"POST",body:JSON.stringify({username,password})});setPassword("");await refresh();notify("Administrator signed in.");}catch(e){notify(String(e));}
  }
  async function logout(){await api("/auth/logout",{method:"POST",body:"{}"}).catch(()=>{});setMe({authenticated:false,isAdmin:false});setPage("overview");}
