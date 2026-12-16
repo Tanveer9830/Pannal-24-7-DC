@@ -11,7 +11,7 @@ fail(){ echo "[ATYRO] ERROR: $*" >&2; exit 1; }
 info(){ echo "[ATYRO] $*"; }
 
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
-command -v apt-get >/dev/null || fail "Ubuntu 22.04 or 24.04 is required."
+command -v apt-get >/dev/null || fail "Ubuntu 24.04 LTS or 26.04 LTS is required."
 . /etc/os-release
 [[ "$ID" == "ubuntu" && ( "$VERSION_ID" == "24.04" || "$VERSION_ID" == "26.04" ) ]] || fail "Unsupported OS: $PRETTY_NAME. Supported releases: Ubuntu 24.04 LTS and 26.04 LTS."
 
