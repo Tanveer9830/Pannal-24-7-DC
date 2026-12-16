@@ -53,6 +53,7 @@ fi
 if [[ ! -f "$APP_DIR/.env" ]]; then
   read -r -p "Public application URL (Enter for local-only first setup): " PUBLIC_URL
   PUBLIC_URL="${PUBLIC_URL:-http://localhost:3000}"
+  PUBLIC_URL="${PUBLIC_URL%/}"
   [[ "$PUBLIC_URL" == https://* || "$PUBLIC_URL" == http://localhost* ]] || fail "Use an HTTPS public URL or localhost."
 
   read -r -p "Your Discord user ID (recommended; Enter to claim on first login): " OWNER_ID
