@@ -227,25 +227,35 @@ router.post("/admin/backup",requireAdmin,async(q,r)=>{
  }catch{r.status(500).json({error:"Backup creation failed."});}
 });
 router.post("/admin/restore",requireAdmin,(q,r)=>{
- const p=z.object({name:z.string().regex(/^atyro-presence-\d{8}T\d{6}Z\.db$/),confirmation:z.literal("RESTORE")}).safeParse(q.body);
+ const p=z.object({name:z.string().regex(/^atyro-presence-\\d{8}T\\d{6}Z\\.db$/),confirmation:z.literal("RESTORE")}).safeParse(q.body);
  if(!p.success)return r.status(400).json({error:"Select a valid backup and type RESTORE."});
  const source=path.join(config.backupPath,p.data.name);
+ const staged=config.databasePath+".restore";
  if(!fs.existsSync(source))return r.status(404).json({error:"Backup not found."});
  let check:Database.Database|undefined;
  try{
-  check=new Database(source,{readonly:true,fileMustExist:true});
+  try{fs.unlinkSync(staged);}catch{/* no stale staging file */}
+  fs.copyFileSync(source,staged);
+  check=new Database(staged,{readonly:true,fileMustExist:true});
   const integrity=(check.prepare("PRAGMA quick_check").get() as any).quick_check;
   check.close();check=undefined;
   if(integrity!=="ok")throw new Error("Backup integrity check failed.");
-  db.pragma("wal_checkpoint(TRUNCATE)");
-  r.json({success:true,message:"Restore validated; service is restarting."});
+  audit(q.auth!.administratorId!,"database_restore","Validated restore from "+p.data.name);
+  r.json({success:true,message:"Restore validated; application is restarting."});
   setTimeout(()=>{
-   db.close();
-   fs.copyFileSync(source,config.databasePath);
-   process.exit(0);
+   try{
+    db.pragma("wal_checkpoint(TRUNCATE)");
+    db.close();
+    fs.renameSync(staged,config.databasePath);
+    process.exit(0);
+   }catch(error){
+    console.error(JSON.stringify({event:"restore_apply_failed",message:error instanceof Error?error.message:"unknown"}));
+    process.exit(1);
+   }
   },300);
  }catch{
   try{check?.close();}catch{/* already closed */}
-  r.status(500).json({error:"Restore validation failed. Current database was not intentionally removed."});
+  try{fs.unlinkSync(staged);}catch{/* staging file absent */}
+  r.status(500).json({error:"Backup validation failed. The active database was not intentionally replaced."});
  }
 });
