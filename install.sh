@@ -16,4 +16,8 @@ trap cleanup EXIT
 echo "[ATYRO] Downloading the latest installer from GitHub..."
 curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$INSTALLER_URL" -o "$TMP_INSTALLER"
 bash -n "$TMP_INSTALLER"
-bash "$TMP_INSTALLER" "$@"
+if [[ -t 1 && -r /dev/tty ]]; then
+  bash "$TMP_INSTALLER" "$@" </dev/tty
+else
+  bash "$TMP_INSTALLER" "$@"
+fi
