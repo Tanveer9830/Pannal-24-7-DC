@@ -104,7 +104,7 @@ router.get("/auth/discord/callback",async(q,r)=>{
   const userResponse=await fetch("https://discord.com/api/users/@me",{headers:{Authorization:"Bearer "+tokens.access_token},signal:AbortSignal.timeout(12000)});
   if(!userResponse.ok)throw new Error("Discord identity request failed.");
   const discordProfile=await userResponse.json();
-  if(!claimDiscordOwner(String(discordProfile.id))) return res.status(403).send("This ATYRO PRESENCE instance is locked to its owner Discord account.");
+  if(!claimDiscordOwner(String(discordProfile.id))) return r.status(403).send("This ATYRO PRESENCE instance is locked to its owner Discord account.");
   const userId=storeDiscordUser(discordProfile,tokens.access_token,tokens.refresh_token,tokens.expires_in);
   createSession(r,userId,null);
   activity(userId,"login","Discord OAuth2 login completed.");
