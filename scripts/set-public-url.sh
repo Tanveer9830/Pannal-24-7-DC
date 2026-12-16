@@ -4,6 +4,10 @@ set -Eeuo pipefail
 if [[ "$#" -ne 1 || "$1" != https://* ]]; then echo "Usage: sudo bash scripts/set-public-url.sh https://YOUR-TUNNEL-HOST"; exit 2; fi
 ENV_FILE="/opt/atyro-presence/.env"
 [[ -f "$ENV_FILE" ]] || { echo ".env not found."; exit 1; }
+if ! grep -Eq "^DISCORD_OWNER_ID=[0-9]{17,22}$" "$ENV_FILE"; then
+  echo "Set DISCORD_OWNER_ID to your Discord account ID in $ENV_FILE before exposing the dashboard."
+  exit 1
+fi
 python3 - "$ENV_FILE" "$1" <<'PY'
 import sys
 filename, public_url = sys.argv[1], sys.argv[2].rstrip("/")
