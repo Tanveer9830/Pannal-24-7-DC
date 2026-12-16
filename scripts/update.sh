@@ -5,9 +5,27 @@ APP="/opt/atyro-presence"
 USER="atyro"
 [[ -d "$APP/.git" ]] || { echo "ATYRO PRESENCE not installed."; exit 1; }
 cd "$APP"
+
+echo "[ATYRO] Creating a verified pre-update backup..."
 bash scripts/backup.sh
+OLD_COMMIT="$(git rev-parse HEAD)"
+rollback(){
+  status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "[ATYRO] Update failed. Restoring previous application revision..." >&2
+    git reset --hard "$OLD_COMMIT" || true
+    chown -R "$USER:$USER" "$APP"
+    runuser -u "$USER" -- env HOME="/home/$USER" npm install || true
+    runuser -u "$USER" -- env HOME="/home/$USER" npm run build || true
+    runuser -u "$USER" -- env HOME="/home/$USER" PM2_HOME="/home/$USER/.pm2" pm2 restart atyro-presence --update-env || true
+    echo "[ATYRO] Previous code revision restored. Database backup remains in /var/backups/atyro-presence." >&2
+  fi
+  exit "$status"
+}
+trap rollback ERR
+
 git fetch --prune origin
-git pull --ff-only origin main
+git reset --hard origin/main
 chown -R "$USER:$USER" "$APP"
 runuser -u "$USER" -- env HOME="/home/$USER" npm install
 runuser -u "$USER" -- env HOME="/home/$USER" npm run lint
@@ -15,4 +33,5 @@ runuser -u "$USER" -- env HOME="/home/$USER" npm test
 runuser -u "$USER" -- env HOME="/home/$USER" npm run build
 runuser -u "$USER" -- env HOME="/home/$USER" PM2_HOME="/home/$USER/.pm2" pm2 restart atyro-presence --update-env
 curl --connect-timeout 3 --max-time 8 --fail http://127.0.0.1:3000/api/v1/health
+trap - ERR
 echo "ATYRO PRESENCE updated successfully."
