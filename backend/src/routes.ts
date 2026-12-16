@@ -239,7 +239,7 @@ router.post("/admin/backup",requireAdmin,async(q,r)=>{
  }catch{r.status(500).json({error:"Backup creation failed."});}
 });
 router.post("/admin/restore",requireAdmin,(q,r)=>{
- const p=z.object({name:z.string().regex(/^atyro-presence-\\d{8}T\\d{6}Z\\.db$/),confirmation:z.literal("RESTORE")}).safeParse(q.body);
+ const p=z.object({name:z.string().regex(/^atyro-presence-\d{8}T\d{6}Z\.db$/),confirmation:z.literal("RESTORE")}).safeParse(q.body);
  if(!p.success)return r.status(400).json({error:"Select a valid backup and type RESTORE."});
  const source=path.join(config.backupPath,p.data.name);
  const staged=config.databasePath+".restore";
