@@ -20,11 +20,11 @@ Private personal Discord identity and preferences dashboard for an Ubuntu VPS.
 Discord OAuth2 identity access does not grant permission to change the presence of a personal Discord account. The status selector and schedule are dashboard preferences and previews only. This project never requests a Discord password or personal user token, and does not implement self-bot automation, account disconnection/reconnection automation, or detection evasion.
 
 ## One-command Ubuntu installation
-Supported platforms: Ubuntu 22.04 or 24.04, amd64 or arm64, with at least 2.5 GB free disk space.
+Supported platforms: Ubuntu 24.04 LTS or Ubuntu 26.04 LTS, amd64 or arm64, with at least 2.5 GB free disk space.
 
     curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/install.sh | sudo bash
 
-The single command streams a small bootstrap from GitHub. The bootstrap downloads and syntax-checks the full installer before running it. The installer installs Node.js 26 LTS, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. For public HTTPS installation, provide your Discord User ID so nobody else can claim the owner account. A local-only setup can be exposed later only after setting DISCORD_OWNER_ID.
+The single command streams a small bootstrap from GitHub. The bootstrap downloads and syntax-checks the full installer before running it. The installer verifies the Ubuntu release and CPU architecture, installs Node.js 26, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. For public HTTPS installation, provide your Discord User ID so nobody else can claim the owner account. A local-only setup can be exposed later only after setting DISCORD_OWNER_ID.
 
 ## Remote access: Cloudflare or Pinggy
 For a temporary Cloudflare HTTPS URL:
@@ -56,7 +56,7 @@ Cloudflare Quick Tunnel and Pinggy free tunnels are temporary; their public host
 4. Use only the identify scope. No bot token or gateway intents are needed.
 
 ## Local development
-Use Node.js 24 or newer (26 LTS recommended), then:
+Use Node.js 24 or newer (Node.js 26 recommended), then:
 
     git clone https://github.com/Tanveer9830/Pannal-24-7-DC.git
     cd Pannal-24-7-DC
