@@ -35,6 +35,10 @@ For a temporary Pinggy HTTPS URL:
 
     sudo bash /opt/atyro-presence/scripts/tunnel.sh pinggy
 
+For a persistent named Cloudflare Tunnel (requires a domain and tunnel token):
+
+    sudo bash /opt/atyro-presence/scripts/cloudflare-service.sh
+
 Keep the chosen tunnel command running. Copy the HTTPS URL it prints, then run:
 
     sudo bash /opt/atyro-presence/scripts/set-public-url.sh https://YOUR-TUNNEL-HOST
