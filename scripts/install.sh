@@ -13,7 +13,7 @@ info(){ echo "[ATYRO] $*"; }
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
 command -v apt-get >/dev/null || fail "Ubuntu 22.04 or 24.04 is required."
 . /etc/os-release
-[[ "$ID" == ubuntu && ( "$VERSION_ID" == "22.04" || "$VERSION_ID" == "24.04" ) ]] || fail "Unsupported OS: $PRETTY_NAME"
+[[ "$ID" == "ubuntu" && ( "$VERSION_ID" == "24.04" || "$VERSION_ID" == "26.04" ) ]] || fail "Unsupported OS: $PRETTY_NAME. Supported releases: Ubuntu 24.04 LTS and 26.04 LTS."
 
 ARCH="$(dpkg --print-architecture)"
 [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]] || fail "Unsupported architecture: $ARCH"
@@ -27,7 +27,7 @@ apt-get install -y ca-certificates curl git build-essential python3 pkg-config l
 
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 if [[ "$NODE_MAJOR" != "24" && "$NODE_MAJOR" != "26" ]]; then
-  info "Installing supported Node.js 26 LTS..."
+  info "Installing supported Node.js 26..."
   curl --fail --location --silent --show-error https://deb.nodesource.com/setup_26.x -o /tmp/atyro-node-setup.sh
   bash /tmp/atyro-node-setup.sh
   apt-get install -y nodejs
