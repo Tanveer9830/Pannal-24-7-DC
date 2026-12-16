@@ -12,9 +12,9 @@ app.disable("x-powered-by");
 app.set("trust proxy",1);
 app.use(helmet({
  contentSecurityPolicy:{directives:{
-  defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],
+  defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],
   imgSrc:["'self'","data:","https://cdn.discordapp.com"],connectSrc:["'self'"],
-  fontSrc:["'self'","data:"],objectSrc:["'none'"],frameAncestors:["'none'"]
+  fontSrc:["'self'","data:","https://fonts.gstatic.com"],objectSrc:["'none'"],frameAncestors:["'none'"]
  }},
  crossOriginEmbedderPolicy:false
 }));
