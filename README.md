@@ -88,7 +88,7 @@ The installer asks for a username and password in the terminal. Password input i
     sudo bash /opt/atyro-presence/scripts/update.sh
     sudo bash /opt/atyro-presence/scripts/uninstall.sh
 
-Normal uninstall preserves the database and backups. Pass --purge only when you intentionally want to delete both data directories.
+Updates create a database backup first, validate dependencies/tests/build, and roll the application code back if an update step fails. Local tracked source edits are replaced by the GitHub main branch; .env, SQLite data and backups remain separate and are preserved. Normal uninstall preserves the database and backups. Pass --purge only when you intentionally want to delete both data directories.
 
 ## Security and deployment
 The app uses CSRF double-submit tokens, same-origin checks, HttpOnly and SameSite cookies, Secure production cookies, rate limiting, Helmet headers, input validation, prepared SQL statements, encrypted OAuth tokens and hashed sessions. Put NGINX or a trusted tunnel in front of the app; do not expose port 3000 directly to the internet. For long-term public use, add Cloudflare Access or another access gate.
