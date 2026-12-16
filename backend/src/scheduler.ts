@@ -33,6 +33,7 @@ export function buildPreview(s:SchedulerSettings,reference=new Date(),count=10) 
  const result:any[]=[];
  while(result.length<Math.min(Math.max(count,1),24)&&cursor.toMillis()<end.toMillis()) {
   const duration=sequence[position],next=cursor.plus({minutes:duration});
+  if(next.toMillis()>end.toMillis()) break;
   result.push({
    index:result.length+1,durationMinutes:duration,
    startUtc:cursor.toUTC().toISO(),endUtc:next.toUTC().toISO(),
