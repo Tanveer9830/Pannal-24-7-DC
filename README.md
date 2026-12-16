@@ -22,9 +22,9 @@ Discord OAuth2 identity access does not grant permission to change the presence 
 ## One-command Ubuntu installation
 Supported platforms: Ubuntu 22.04 or 24.04, amd64 or arm64, with at least 2.5 GB free disk space.
 
-    curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/scripts/install.sh -o install.sh && sudo bash install.sh
+    curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/install.sh | sudo bash
 
-The installer installs Node.js 26 LTS, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. It can start locally without a domain. A tunnel can be configured afterward.
+The single command streams a small bootstrap from GitHub. The bootstrap downloads and syntax-checks the full installer before running it. The installer installs Node.js 26 LTS, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. For public HTTPS installation, provide your Discord User ID so nobody else can claim the owner account. A local-only setup can be exposed later only after setting DISCORD_OWNER_ID.
 
 ## Remote access: Cloudflare or Pinggy
 For a temporary Cloudflare HTTPS URL:
