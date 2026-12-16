@@ -1,74 +1,132 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
 APP_DIR="/opt/atyro-presence"
 DATA_DIR="/var/lib/atyro-presence"
 BACKUP_DIR="/var/backups/atyro-presence"
 REPO="https://github.com/Tanveer9830/Pannal-24-7-DC.git"
+APP_USER="atyro"
+
 fail(){ echo "[ATYRO] ERROR: $*" >&2; exit 1; }
+info(){ echo "[ATYRO] $*"; }
+
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
-command -v apt-get >/dev/null || fail "This script requires Ubuntu."
+command -v apt-get >/dev/null || fail "Ubuntu 22.04 or 24.04 is required."
 . /etc/os-release
-[[ "$ID" == ubuntu && ( "$VERSION_ID" == "22.04" || "$VERSION_ID" == "24.04" ) ]] || fail "Ubuntu 22.04 or 24.04 required."
+[[ "$ID" == ubuntu && ( "$VERSION_ID" == "22.04" || "$VERSION_ID" == "24.04" ) ]] || fail "Unsupported OS: $PRETTY_NAME"
+
 ARCH="$(dpkg --print-architecture)"
 [[ "$ARCH" == amd64 || "$ARCH" == arm64 ]] || fail "Unsupported architecture: $ARCH"
 FREE_KB="$(df -Pk /opt | awk 'NR==2 {print $4}')"
 [[ "$FREE_KB" -gt 2500000 ]] || fail "At least 2.5 GB free disk space is recommended."
+
 export DEBIAN_FRONTEND=noninteractive
+info "Installing operating-system dependencies..."
 apt-get update
 apt-get install -y ca-certificates curl git build-essential python3 pkg-config libsqlite3-dev openssl
-if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(\".\")[0]')" -ne 24 && "$(node -p 'process.versions.node.split(\".\")[0]')" -ne 26 ]]; then
- curl -fsSL https://deb.nodesource.com/setup_26.x -o /tmp/atyro-node-setup.sh
- bash /tmp/atyro-node-setup.sh
- apt-get install -y nodejs
+
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+if [[ "$NODE_MAJOR" != "24" && "$NODE_MAJOR" != "26" ]]; then
+  info "Installing supported Node.js 26 LTS..."
+  curl --fail --location --silent --show-error https://deb.nodesource.com/setup_26.x -o /tmp/atyro-node-setup.sh
+  bash /tmp/atyro-node-setup.sh
+  apt-get install -y nodejs
+fi
+
+if ! id "$APP_USER" >/dev/null 2>&1; then
+  useradd --system --create-home --home-dir "/home/$APP_USER" --shell /usr/sbin/nologin "$APP_USER"
 fi
 mkdir -p "$DATA_DIR" "$BACKUP_DIR"
-chmod 700 "$DATA_DIR" "$BACKUP_DIR"
+chmod 750 "$DATA_DIR" "$BACKUP_DIR"
+
 if [[ -d "$APP_DIR/.git" ]]; then
- echo "[ATYRO] Existing installation found; preserving .env and database."
- git -C "$APP_DIR" fetch origin
- git -C "$APP_DIR" reset --keep origin/main
-elif [[ -e "$APP_DIR" ]]; then fail "$APP_DIR exists and is not a Git checkout."
-else git clone --depth=1 "$REPO" "$APP_DIR"; fi
-cd "$APP_DIR"
-if [[ ! -f .env ]]; then
- read -r -p "Public URL (Enter for local-only; configure tunnel later): " PUBLIC_URL
- if [[ -z "$PUBLIC_URL" ]]; then PUBLIC_URL="http://localhost:3000"; fi
- [[ "$PUBLIC_URL" == https://* || "$PUBLIC_URL" == http://localhost* ]] || fail "Use HTTPS or localhost."
- read -r -p "Discord OAuth Client ID (Enter to configure later): " CLIENT_ID
- CLIENT_SECRET=""
- if [[ -n "$CLIENT_ID" ]]; then read -r -s -p "Discord OAuth Client Secret: " CLIENT_SECRET; echo; fi
- cat > .env <<EOF
+  info "Existing checkout found. Updating application files and preserving data."
+  git -C "$APP_DIR" fetch --prune origin
+  git -C "$APP_DIR" reset --keep origin/main
+elif [[ -e "$APP_DIR" ]]; then
+  fail "$APP_DIR exists but is not a Git checkout. Move it aside before installing."
+else
+  info "Cloning ATYRO PRESENCE..."
+  git clone --depth=1 "$REPO" "$APP_DIR"
+fi
+
+if [[ ! -f "$APP_DIR/.env" ]]; then
+  read -r -p "Public application URL (Enter for local-only first setup): " PUBLIC_URL
+  PUBLIC_URL="${PUBLIC_URL:-http://localhost:3000}"
+  [[ "$PUBLIC_URL" == https://* || "$PUBLIC_URL" == http://localhost* ]] || fail "Use an HTTPS public URL or localhost."
+
+  read -r -p "Your Discord user ID (recommended; Enter to claim on first login): " OWNER_ID
+  [[ -z "$OWNER_ID" || "$OWNER_ID" =~ ^[0-9]{17,22}$ ]] || fail "Discord user ID must contain 17-22 digits."
+
+  read -r -p "Discord OAuth Client ID (Enter to configure later): " CLIENT_ID
+  CLIENT_SECRET=""
+  if [[ -n "$CLIENT_ID" ]]; then
+    read -r -s -p "Discord OAuth Client Secret: " CLIENT_SECRET
+    echo
+  fi
+
+  cat > "$APP_DIR/.env" <<EOF
 NODE_ENV=production
 PORT=3000
 APP_URL=$PUBLIC_URL
 DISCORD_CLIENT_ID=$CLIENT_ID
 DISCORD_CLIENT_SECRET=$CLIENT_SECRET
+DISCORD_OWNER_ID=$OWNER_ID
 DISCORD_REDIRECT_URI=$PUBLIC_URL/api/v1/auth/discord/callback
 SESSION_SECRET=$(openssl rand -hex 48)
 ENCRYPTION_KEY=$(openssl rand -hex 32)
 DATABASE_URL=file:$DATA_DIR/atyro-presence.db
 BACKUP_DIR=$BACKUP_DIR
 EOF
- chmod 600 .env
-else echo "[ATYRO] Existing .env preserved."; fi
-npm install
-npm run build
-if [[ ! -f "$DATA_DIR/admin-created" ]]; then
- npm run admin:create --workspace backend
- touch "$DATA_DIR/admin-created"
- chmod 600 "$DATA_DIR/admin-created"
+else
+  info "Existing .env preserved. No credentials or keys will be overwritten."
 fi
-npm install -g pm2
-pm2 startOrRestart ecosystem.config.cjs --update-env
-pm2 startup systemd -u root --hp /root >/tmp/atyro-pm2-startup.txt
-pm2 save
+
+chown -R "$APP_USER:$APP_USER" "$APP_DIR" "$DATA_DIR" "$BACKUP_DIR"
+chmod 600 "$APP_DIR/.env"
+
+cd "$APP_DIR"
+info "Installing dependencies as the unprivileged $APP_USER account..."
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm install
+
+info "Running TypeScript checks, tests and production builds..."
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run lint
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm test
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run build
+
+info "Creating the initial master administrator if one does not exist..."
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run admin:ensure --workspace backend
+
+info "Installing PM2 process manager..."
+npm install --global pm2
+
+# Remove an old root-owned process from installations made by earlier versions.
+pm2 delete atyro-presence >/dev/null 2>&1 || true
+pm2 startup systemd -u "$APP_USER" --hp "/home/$APP_USER" >/dev/null
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" PM2_HOME="/home/$APP_USER/.pm2" pm2 startOrRestart "$APP_DIR/ecosystem.config.cjs" --update-env
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" PM2_HOME="/home/$APP_USER/.pm2" pm2 save
+
 healthy=0
 for attempt in $(seq 1 30); do
- if curl -fsS http://127.0.0.1:3000/api/v1/health >/dev/null; then healthy=1; break; fi
- sleep 2
+  if curl --connect-timeout 2 --max-time 4 --fail --silent http://127.0.0.1:3000/api/v1/health >/dev/null; then
+    healthy=1
+    break
+  fi
+  sleep 2
 done
-[[ "$healthy" == 1 ]] || fail "Health check failed. Run pm2 logs atyro-presence."
+[[ "$healthy" == "1" ]] || fail "Health check failed. Run: sudo bash $APP_DIR/scripts/doctor.sh"
+
 echo
-echo "ATYRO PRESENCE installed."
-echo "Remote access: sudo bash $APP_DIR/scripts/tunnel.sh cloudflare OR pinggy"
-echo "After tunnel starts, see docs/REMOTE_ACCESS.md to set the public URL and Discord callback."
+echo "============================================"
+echo " ATYRO PRESENCE installed successfully"
+echo " MADE BY TANVEER"
+echo "============================================"
+echo "Local-only URL: http://localhost:3000"
+echo "Service user: $APP_USER (not root)"
+echo "Health: http://127.0.0.1:3000/api/v1/health"
+echo "Diagnostics: sudo bash $APP_DIR/scripts/doctor.sh"
+echo "Cloudflare Quick Tunnel: sudo bash $APP_DIR/scripts/tunnel.sh cloudflare"
+echo "Pinggy Tunnel:          sudo bash $APP_DIR/scripts/tunnel.sh pinggy"
+echo "Persistent Cloudflare:  sudo bash $APP_DIR/scripts/cloudflare-service.sh"
+echo "After obtaining HTTPS, set it with scripts/set-public-url.sh and register the Discord callback."
+echo "Update later with: sudo bash $APP_DIR/scripts/update.sh"
