@@ -8,6 +8,7 @@ const env = z.object({
  APP_URL: z.string().url().default("http://localhost:3000"),
  DISCORD_CLIENT_ID: z.string().default(""),
  DISCORD_CLIENT_SECRET: z.string().default(""),
+ DISCORD_OWNER_ID: z.string().regex(/^$|^\\d{17,22}$/).default(""),
  DISCORD_REDIRECT_URI: z.string().url().default("http://localhost:3000/api/v1/auth/discord/callback"),
  SESSION_SECRET: z.string().min(32).default("development-only-change-this-session-secret"),
  ENCRYPTION_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/).default("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
