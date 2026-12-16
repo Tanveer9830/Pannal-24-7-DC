@@ -26,12 +26,12 @@ export function buildPreview(s:SchedulerSettings,reference=new Date(),count=10) 
  let start=current.startOf("day").set({...startClock,second:0,millisecond:0});
  let end=current.startOf("day").set({...endClock,second:0,millisecond:0});
  if(end<=start) end=end.plus({days:1});
- let cursor=current<start?start:current;
- if(cursor>=end) {start=start.plus({days:1});end=end.plus({days:1});cursor=start;}
+ let cursor=current.toMillis()<start.toMillis()?start:current;
+ if(cursor.toMillis()>=end.toMillis()) {start=start.plus({days:1});end=end.plus({days:1});cursor=start;}
  const sequence=durationSequence(s);
  let position=Math.max(0,s.currentCyclePosition)%sequence.length;
  const result:any[]=[];
- while(result.length<Math.min(Math.max(count,1),24)&&cursor<end) {
+ while(result.length<Math.min(Math.max(count,1),24)&&cursor.toMillis()<end.toMillis()) {
   const duration=sequence[position],next=cursor.plus({minutes:duration});
   result.push({
    index:result.length+1,durationMinutes:duration,
