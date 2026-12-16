@@ -4,37 +4,90 @@
 
 Private personal Discord identity and preferences dashboard for an Ubuntu VPS.
 
-## Discord API limitation
-This project uses official Discord OAuth2 identity access only. Presence options and the adaptive night cycle are saved dashboard preferences and previews; they do not change a personal Discord account's presence. No Discord password, personal user token, self-bot, automated account disconnect/reconnect, or detection evasion is implemented.
+## What it does
+- Discord OAuth2 Authorization Code login using only the identify scope.
+- Discord profile and avatar display.
+- Website sessions stored in SQLite; random session IDs are stored as hashes.
+- Separate master administrator login created in the installer.
+- Presence preference selector; saved locally and never sent as a Discord presence operation.
+- Adaptive nighttime duration preference cycle and timezone-aware preview.
+- Application activity, admin audit logs, user directory, website session revocation.
+- Argon2id administrator password hashes and AES-256-GCM encrypted OAuth tokens.
+- SQLite backups and integrity-checked restore, PM2, NGINX and Ubuntu scripts.
+- Responsive black/red web interface.
 
-## Intended stack
-- Node.js LTS, Express, TypeScript and SQLite
-- React, TypeScript, Vite, Tailwind, Lucide and Framer Motion
-- Argon2id administrator passwords, encrypted OAuth tokens, secure sessions, CSRF, rate limits and Helmet
-- PM2 and NGINX on Ubuntu 22.04/24.04
+## Discord safety boundary
+Discord OAuth2 identity access does not grant permission to change the presence of a personal Discord account. The status selector and schedule are dashboard preferences and previews only. This project never requests a Discord password or personal user token, and does not implement self-bot automation, account disconnection/reconnection automation, or detection evasion.
 
-## Installer command
-After the installer is committed and published, the command will be:
-```bash
-curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/scripts/install.sh -o install.sh && sudo bash install.sh
-```
+## One-command Ubuntu installation
+Supported platforms: Ubuntu 22.04 or 24.04, amd64 or arm64, with at least 2.5 GB free disk space.
 
-## Discord setup
-Create an application in Discord Developer Portal, configure OAuth2, and register:
-`https://YOUR-DOMAIN/api/v1/auth/discord/callback`
-Use only the `identify` scope. Never put the client secret in frontend code.
+    curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/scripts/install.sh -o install.sh && sudo bash install.sh
 
-## Environment
-See `.env.example`. Required production values include APP_URL, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, SESSION_SECRET, ENCRYPTION_KEY and DATABASE_URL. Never commit secrets, database files or backups.
+The installer installs Node.js 26 LTS, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. It can start locally without a domain. A tunnel can be configured afterward.
+
+## Remote access: Cloudflare or Pinggy
+For a temporary Cloudflare HTTPS URL:
+
+    sudo bash /opt/atyro-presence/scripts/tunnel.sh cloudflare
+
+For a temporary Pinggy HTTPS URL:
+
+    sudo bash /opt/atyro-presence/scripts/tunnel.sh pinggy
+
+Keep the chosen tunnel command running. Copy the HTTPS URL it prints, then run:
+
+    sudo bash /opt/atyro-presence/scripts/set-public-url.sh https://YOUR-TUNNEL-HOST
+
+The helper updates APP_URL and DISCORD_REDIRECT_URI without changing your client secret. Add the exact redirect URI displayed by the helper to Discord Developer Portal -> OAuth2 -> Redirects, confirm DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in /opt/atyro-presence/.env, then run:
+
+    sudo pm2 restart atyro-presence --update-env
+
+Cloudflare Quick Tunnel and Pinggy free tunnels are temporary; their public hostnames may change when restarted. For a permanent address, use a named Cloudflare Tunnel with a domain you control. See docs/REMOTE_ACCESS.md.
+
+## Discord OAuth2 setup
+1. Create an application in Discord Developer Portal.
+2. Open OAuth2 settings and add the redirect URI from the previous section.
+3. Put the Client ID and Client Secret in the server-side .env file.
+4. Use only the identify scope. No bot token or gateway intents are needed.
 
 ## Local development
-```bash
-npm install
-npm run dev
-```
+Use Node.js 24 or newer (26 LTS recommended), then:
 
-## Admin
-Create the first master administrator through the installer's interactive terminal setup. Passwords must be strong and stored as Argon2id hashes. No default credentials should be used.
+    git clone https://github.com/Tanveer9830/Pannal-24-7-DC.git
+    cd Pannal-24-7-DC
+    cp .env.example .env
+    npm install
+    npm run admin:create --workspace backend
+    npm run dev
 
-## Project status
-This repository README records the intended product requirements and security boundaries. Do not treat the README or a GitHub commit as proof of a working deployment. Build, tests, OAuth callback, database migration and health checks must be executed in the target environment before production use.
+The backend runs on port 3000. Vite serves the development frontend on port 5173 and proxies /api to Express. Set APP_URL and DISCORD_REDIRECT_URI to the same local origin used for OAuth.
+
+## Environment variables
+- NODE_ENV: development, test or production.
+- PORT: Express listen port.
+- APP_URL: public or local application origin.
+- DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET: OAuth application credentials, server-side only.
+- DISCORD_REDIRECT_URI: exact registered OAuth callback.
+- SESSION_SECRET: unique high-entropy secret generated by the installer.
+- ENCRYPTION_KEY: 32-byte key encoded as 64 hexadecimal characters.
+- DATABASE_URL: SQLite file URL.
+- BACKUP_DIR: private directory outside the public web root.
+
+Never commit .env, Discord credentials, encryption keys, production databases or backups.
+
+## Master administrator
+The installer asks for a username and password in the terminal. Password input is hidden; use at least 14 characters with uppercase, lowercase and numeric characters. Argon2id hashes are stored in SQLite. No default or hardcoded password exists. Administrator access is separate from Discord OAuth.
+
+## Operations
+    sudo bash /opt/atyro-presence/scripts/backup.sh
+    sudo bash /opt/atyro-presence/scripts/update.sh
+    sudo bash /opt/atyro-presence/scripts/uninstall.sh
+
+Normal uninstall preserves the database and backups. Pass --purge only when you intentionally want to delete both data directories.
+
+## Security and deployment
+The app uses CSRF double-submit tokens, same-origin checks, HttpOnly and SameSite cookies, Secure production cookies, rate limiting, Helmet headers, input validation, prepared SQL statements, encrypted OAuth tokens and hashed sessions. Put NGINX or a trusted tunnel in front of the app; do not expose port 3000 directly to the internet. For long-term public use, add Cloudflare Access or another access gate.
+
+## Verification
+Do not treat a GitHub commit as proof of a live deployment. Execute npm install, npm run lint, npm test and npm run build on the target environment, then check /api/v1/health. Discord OAuth must be tested with your own application credentials and registered callback. No VPS has been deployed by this repository commit.

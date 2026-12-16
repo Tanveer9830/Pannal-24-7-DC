@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import path from "node:path";
+import { db } from "./db.js";
+import { config } from "./config.js";
+fs.mkdirSync(config.backupPath,{recursive:true,mode:0o700});
+const stamp=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+const destination=path.join(config.backupPath,"atyro-presence-"+stamp+".db");
+await db.backup(destination);
+console.log("Backup created: "+destination);
+db.close();
