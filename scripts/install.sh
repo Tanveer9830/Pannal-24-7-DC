@@ -16,7 +16,7 @@ FREE_KB="$(df -Pk /opt | awk 'NR==2 {print $4}')"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl git build-essential python3 pkg-config libsqlite3-dev openssl
-if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(\".\")[0]')" -lt 24 ]]; then
+if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(\".\")[0]')" -ne 24 && "$(node -p 'process.versions.node.split(\".\")[0]')" -ne 26 ]]; then
  curl -fsSL https://deb.nodesource.com/setup_26.x -o /tmp/atyro-node-setup.sh
  bash /tmp/atyro-node-setup.sh
  apt-get install -y nodejs
