@@ -5,7 +5,7 @@ REPO="Tanveer9830/Pannal-24-7-DC"
 INSTALLER_URL="https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh"
 
 if [[ "$EUID" -ne 0 ]]; then
-  echo "Run this bootstrap with sudo, for example: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install-atyro.sh | sudo bash" >&2
+  echo "Run this bootstrap with sudo, for example: curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | sudo bash" >&2
   exit 1
 fi
 
