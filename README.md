@@ -24,7 +24,7 @@ Supported platforms: Ubuntu 24.04 LTS or Ubuntu 26.04 LTS, amd64 or arm64, with 
 
     curl -fsSL https://raw.githubusercontent.com/Tanveer9830/Pannal-24-7-DC/main/install.sh | sudo bash
 
-The single command streams a small bootstrap from GitHub. The bootstrap downloads and syntax-checks the full installer before running it. The installer verifies the Ubuntu release and CPU architecture, installs Node.js 26, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. For public HTTPS installation, provide your Discord User ID so nobody else can claim the owner account. A local-only setup can be exposed later only after setting DISCORD_OWNER_ID.
+Run the command from an interactive SSH or local terminal (not a background job). The bootstrap downloads and syntax-checks the full installer, then connects its setup prompts directly to your terminal so piped input does not swallow your answers. The installer verifies the Ubuntu release and CPU architecture, installs Node.js 26, build tools and PM2; clones or updates the application under /opt/atyro-presence; preserves an existing .env and database; builds the frontend/backend; initializes SQLite; securely prompts for the initial master admin; and configures PM2 startup. For public HTTPS installation, provide your Discord User ID so nobody else can claim the owner account. A local-only setup can be exposed later only after setting DISCORD_OWNER_ID.
 
 ## Remote access: Cloudflare or Pinggy
 For a temporary Cloudflare HTTPS URL:
