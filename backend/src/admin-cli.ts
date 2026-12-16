@@ -23,8 +23,9 @@ function hidden(prompt:string):Promise<string> {
   process.stdin.setRawMode(true);process.stdin.resume();process.stdin.on("data",onData);
  });
 }
+const ensure=process.argv.includes("--ensure");
 const existing=(db.prepare("SELECT COUNT(*) n FROM administrators").get() as any).n;
-if(existing>0)throw new Error("A master administrator already exists. Refusing to overwrite it.");
+if(existing>0){if(ensure){console.log("Master administrator already exists; keeping it unchanged.");db.close();process.exit(0);}throw new Error("A master administrator already exists. Refusing to overwrite it.");}
 const username=await ask("Master administrator username: ");
 if(!/^[a-zA-Z0-9_.-]{3,40}$/.test(username))throw new Error("Username must be 3-40 letters, digits, dots, underscores or hyphens.");
 const password=await hidden("Strong password (hidden): ");
