@@ -24,7 +24,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Shell script syntax
-        run: for script in scripts/*.sh; do bash -n "$script"; done
+        run: for script in install.sh scripts/*.sh; do bash -n "$script"; done
       - name: TypeScript checks
         run: npm run lint
       - name: Unit tests
