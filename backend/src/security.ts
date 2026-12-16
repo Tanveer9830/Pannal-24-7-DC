@@ -1,8 +1,8 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { config } from "./config.js";
 const key = Buffer.from(config.ENCRYPTION_KEY, "hex");
 export const randomToken = (size=32) => randomBytes(size).toString("hex");
-export const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
+export const hashToken = (value: string) => createHmac("sha256", config.SESSION_SECRET).update(value).digest("hex");
 export function safeEqual(a:string,b:string) {
  const x=Buffer.from(a), y=Buffer.from(b);
  return x.length===y.length && timingSafeEqual(x,y);
