@@ -53,9 +53,6 @@ EOF
 else echo "[ATYRO] Existing .env preserved."; fi
 npm install
 npm run build
-set -a
-. ./.env
-set +a
 if [[ ! -f "$DATA_DIR/admin-created" ]]; then
  npm run admin:create --workspace backend
  touch "$DATA_DIR/admin-created"
