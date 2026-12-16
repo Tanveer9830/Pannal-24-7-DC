@@ -19,5 +19,6 @@ bash -n "$TMP_INSTALLER"
 if [[ -t 1 && -r /dev/tty ]]; then
   bash "$TMP_INSTALLER" "$@" </dev/tty
 else
-  bash "$TMP_INSTALLER" "$@"
+  echo "[ATYRO] An interactive terminal is required. Run this command from an SSH or local terminal session." >&2
+  exit 1
 fi
