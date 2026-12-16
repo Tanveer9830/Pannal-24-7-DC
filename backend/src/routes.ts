@@ -38,6 +38,16 @@ function saveScheduler(id:string,s:SchedulerSettings) {
  db.prepare("INSERT INTO scheduler_settings(id,user_id,enabled,start_time,end_time,timezone,initial_duration,increment_duration,maximum_duration,reset_duration,current_cycle_position,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,start_time=excluded.start_time,end_time=excluded.end_time,timezone=excluded.timezone,initial_duration=excluded.initial_duration,increment_duration=excluded.increment_duration,maximum_duration=excluded.maximum_duration,reset_duration=excluded.reset_duration,current_cycle_position=excluded.current_cycle_position,updated_at=excluded.updated_at")
  .run(randomUUID(),id,s.enabled?1:0,s.startTime,s.endTime,s.timezone,s.initialDuration,s.incrementDuration,s.maximumDuration,s.resetDuration,s.currentCyclePosition,now());
 }
+function claimDiscordOwner(discordId:string) {
+ if(config.DISCORD_OWNER_ID) return config.DISCORD_OWNER_ID===discordId;
+ const claim=db.transaction(()=>{
+  const existing=db.prepare("SELECT value FROM app_settings WHERE key='discord_owner_id'").get() as {value:string}|undefined;
+  if(existing) return existing.value===discordId;
+  db.prepare("INSERT INTO app_settings(key,value,updated_at) VALUES('discord_owner_id',?,?)").run(discordId,now());
+  return true;
+ });
+ return claim();
+}
 function storeDiscordUser(user:any,access:string,refresh:string|undefined,expiresIn:number) {
  const created=now(),candidate=(db.prepare("SELECT id FROM users WHERE discord_id=?").get(user.id) as any)?.id||randomUUID();
  const avatar=user.avatar?"https://cdn.discordapp.com/avatars/"+user.id+"/"+user.avatar+".png?size=128":null;
@@ -93,7 +103,9 @@ router.get("/auth/discord/callback",async(q,r)=>{
   const tokens=await tokenResponse.json() as any;
   const userResponse=await fetch("https://discord.com/api/users/@me",{headers:{Authorization:"Bearer "+tokens.access_token},signal:AbortSignal.timeout(12000)});
   if(!userResponse.ok)throw new Error("Discord identity request failed.");
-  const userId=storeDiscordUser(await userResponse.json(),tokens.access_token,tokens.refresh_token,tokens.expires_in);
+  const discordProfile=await userResponse.json();
+  if(!claimDiscordOwner(String(discordProfile.id))) return res.status(403).send("This ATYRO PRESENCE instance is locked to its owner Discord account.");
+  const userId=storeDiscordUser(discordProfile,tokens.access_token,tokens.refresh_token,tokens.expires_in);
   createSession(r,userId,null);
   activity(userId,"login","Discord OAuth2 login completed.");
   return r.redirect(config.appOrigin);
