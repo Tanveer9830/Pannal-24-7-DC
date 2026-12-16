@@ -8,15 +8,16 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
         node-version: [24, 26]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup supported Node.js LTS
+      - name: Setup supported Node.js
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
