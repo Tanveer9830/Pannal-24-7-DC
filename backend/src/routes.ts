@@ -120,6 +120,25 @@ router.post("/auth/refresh",requireUser,async(q,r)=>{
   r.json({success:true});
  }catch{return r.status(502).json({error:"Could not refresh the Discord connection."});}
 });
+router.post("/auth/disconnect",requireUser,async(q,r)=>{
+ const row=db.prepare("SELECT encrypted_access_token FROM oauth_connections WHERE user_id=?").get(q.auth!.userId) as any;
+ if(!row)return r.status(404).json({error:"No Discord OAuth connection is stored."});
+ try{
+  const response=await fetch("https://discord.com/api/oauth2/token/revoke",{
+   method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+   body:new URLSearchParams({client_id:config.DISCORD_CLIENT_ID,client_secret:config.DISCORD_CLIENT_SECRET,token:decryptSecret(row.encrypted_access_token),token_type_hint:"access_token"}),
+   signal:AbortSignal.timeout(12000)
+  });
+  if(!response.ok)return r.status(502).json({error:"Discord did not confirm token revocation. The local connection was retained."});
+  db.prepare("DELETE FROM oauth_connections WHERE user_id=?").run(q.auth!.userId);
+  db.prepare("DELETE FROM sessions WHERE user_id=?").run(q.auth!.userId);
+  activity(q.auth!.userId!,"discord_disconnect","Discord OAuth authorization revoked.");
+  destroySession(q,r);
+  return r.json({success:true});
+ }catch{
+  return r.status(502).json({error:"Discord token revocation could not be completed. The local connection was retained."});
+ }
+});
 router.get("/user/profile",requireUser,(q,r)=>r.json({user:profile(q.auth!.userId!)}));
 router.get("/user/preferences",requireUser,(q,r)=>{
  const u=profile(q.auth!.userId!) as any;
@@ -160,7 +179,8 @@ router.post("/admin/login",async(q,r)=>{
 });
 router.post("/admin/change-password",requireAdmin,async(q,r)=>{
  const p=z.object({currentPassword:z.string(),newPassword:z.string().min(14).max(200)}).safeParse(q.body);
- if(!p.success||!/[A-Z]/.test(p.data?.newPassword||"")||!/[a-z]/.test(p.data?.newPassword||"")||!/[0-9]/.test(p.data?.newPassword||""))return r.status(400).json({error:"New password must be 14+ characters with uppercase, lowercase and a number."});
+ if(!p.success)return r.status(400).json({error:"Enter your current password and a new password."});
+ if(!/[A-Z]/.test(p.data.newPassword)||!/[a-z]/.test(p.data.newPassword)||!/[0-9]/.test(p.data.newPassword))return r.status(400).json({error:"New password must be 14+ characters with uppercase, lowercase and a number."});
  const row=db.prepare("SELECT password_hash FROM administrators WHERE id=?").get(q.auth!.administratorId) as any;
  if(!row||!await argon2.verify(row.password_hash,p.data.currentPassword).catch(()=>false))return r.status(401).json({error:"Current password is incorrect."});
  const next=await argon2.hash(p.data.newPassword,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
