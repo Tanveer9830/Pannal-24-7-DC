@@ -6,6 +6,9 @@ DATA_DIR="/var/lib/atyro-presence"
 BACKUP_DIR="/var/backups/atyro-presence"
 REPO="https://github.com/Tanveer9830/Pannal-24-7-DC.git"
 APP_USER="atyro"
+LOG_FILE="/var/log/atyro-presence-install.log"
+install -m 0600 /dev/null "$LOG_FILE"
+exec > >(tee -a "$LOG_FILE") 2>&1
 
 fail(){ echo "[ATYRO] ERROR: $*" >&2; exit 1; }
 info(){ echo "[ATYRO] $*"; }
