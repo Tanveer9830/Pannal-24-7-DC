@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 [[ "$EUID" -eq 0 ]] || { echo "Run with sudo."; exit 1; }
-ARCH="$(dpkg --print-architecture)"
-case "$ARCH" in
-  amd64) BINARY="cloudflared-linux-amd64";;
-  arm64) BINARY="cloudflared-linux-arm64";;
-  *) echo "Unsupported architecture: $ARCH"; exit 1;;
-esac
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if ! command -v cloudflared >/dev/null; then
   apt-get update
   apt-get install -y curl
-  curl -fL "https://github.com/cloudflare/cloudflared/releases/latest/download/$BINARY" -o /usr/local/bin/cloudflared
-  chmod 755 /usr/local/bin/cloudflared
+  bash "$SCRIPT_DIR/download-cloudflared.sh"
 fi
 echo "Create a named Cloudflare Tunnel in Zero Trust and route its hostname to http://localhost:3000 first."
 read -r -s -p "Paste the tunnel token (hidden): " TUNNEL_TOKEN
