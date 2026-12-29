@@ -15,11 +15,15 @@ retry(){
   for ((attempt=1; attempt<=max_attempts; attempt++)); do
     if "$@"; then return 0; fi
     if (( attempt < max_attempts )); then
-      info "Network operation failed; retrying ($attempt/$max_attempts)..."
+      info "Operation failed; retrying ($attempt/$max_attempts)..."
       sleep $((attempt * 3))
     fi
   done
   return 1
+}
+install_dependencies(){
+  apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update &&
+  apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y ca-certificates curl git build-essential python3 pkg-config libsqlite3-dev openssl
 }
 
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
@@ -33,9 +37,8 @@ FREE_KB="$(df -Pk /opt | awk 'NR==2 {print $4}')"
 [[ "$FREE_KB" -gt 2500000 ]] || fail "At least 2.5 GB free disk space is recommended."
 
 export DEBIAN_FRONTEND=noninteractive
-info "Installing operating-system dependencies..."
-apt-get update
-apt-get install -y ca-certificates curl git build-essential python3 pkg-config libsqlite3-dev openssl
+info "Installing operating-system dependencies (APT retries enabled)..."
+retry 4 install_dependencies || fail "APT could not complete after retries. Check VPS DNS, repository mirrors and disk space, then rerun."
 
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 if [[ "$NODE_MAJOR" != "24" && "$NODE_MAJOR" != "26" ]]; then
@@ -114,7 +117,10 @@ chmod 600 "$APP_DIR/.env"
 
 cd "$APP_DIR"
 info "Installing dependencies as the unprivileged $APP_USER account..."
-runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm install --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --fetch-timeout=300000
+install_npm_dependencies(){
+  runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm install --no-audit --no-fund --foreground-scripts --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --fetch-timeout=300000
+}
+retry 3 install_npm_dependencies || fail "NPM dependency installation failed after retries. Check network access and run: sudo -u $APP_USER npm cache verify"
 
 info "Running TypeScript checks, tests and production builds..."
 runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run lint
@@ -125,7 +131,7 @@ info "Creating the initial master administrator if one does not exist..."
 runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run admin:ensure --workspace backend
 
 info "Installing PM2 process manager..."
-npm install --global pm2
+retry 3 npm install --global --no-audit --no-fund pm2 || fail "PM2 installation failed after retries."
 
 # Remove an old root-owned process from installations made by earlier versions.
 pm2 delete atyro-presence >/dev/null 2>&1 || true
