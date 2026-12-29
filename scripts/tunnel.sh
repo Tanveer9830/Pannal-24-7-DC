@@ -3,13 +3,11 @@ set -Eeuo pipefail
 if [[ "$#" -ne 1 ]]; then echo "Usage: sudo bash scripts/tunnel.sh cloudflare|pinggy"; exit 2; fi
 [[ "$EUID" -eq 0 ]] || { echo "Run with sudo."; exit 1; }
 MODE="$1"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 case "$MODE" in
  cloudflare)
-  ARCH="$(dpkg --print-architecture)"
-  case "$ARCH" in amd64) BINARY="cloudflared-linux-amd64";; arm64) BINARY="cloudflared-linux-arm64";; *) echo "Unsupported architecture"; exit 1;; esac
   if ! command -v cloudflared >/dev/null; then
-   curl -fL "https://github.com/cloudflare/cloudflared/releases/latest/download/$BINARY" -o /usr/local/bin/cloudflared
-   chmod 755 /usr/local/bin/cloudflared
+   bash "$SCRIPT_DIR/download-cloudflared.sh"
   fi
   echo "Cloudflare Quick Tunnel starting. Copy the HTTPS trycloudflare.com URL printed below."
   echo "Keep this process running; Ctrl+C stops the tunnel."
