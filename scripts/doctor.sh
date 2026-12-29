@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 APP="/opt/atyro-presence"
 ENV_FILE="$APP/.env"
+[[ "$EUID" -eq 0 ]] || { echo "Run with sudo for complete diagnostics."; exit 1; }
 echo "ATYRO PRESENCE · SERVER DIAGNOSTICS"
 echo "-----------------------------------"
 printf "OS: "; . /etc/os-release; echo "$PRETTY_NAME"
@@ -28,6 +29,11 @@ if [[ -f "$ENV_FILE" ]]; then
 else
   echo "WARNING: .env missing."
 fi
+echo
+echo "Network/DNS checks:"
+for host in github.com raw.githubusercontent.com registry.npmjs.org; do
+  if getent ahosts "$host" >/dev/null 2>&1; then echo "$host: DNS OK"; else echo "$host: DNS FAILED"; fi
+done
 echo
 echo "SQLite data:"
 if [[ -f /var/lib/atyro-presence/atyro-presence.db ]]; then
