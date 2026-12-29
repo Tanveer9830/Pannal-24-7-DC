@@ -14,7 +14,15 @@ cleanup() { rm -f "$TMP_INSTALLER"; }
 trap cleanup EXIT
 
 echo "[ATYRO] Downloading the latest installer from GitHub..."
-curl --fail --location --silent --show-error --retry 3 --retry-delay 2 "$INSTALLER_URL" -o "$TMP_INSTALLER"
+if ! curl --fail --location --show-error --progress-bar \
+  --connect-timeout 20 --max-time 300 \
+  --speed-limit 1024 --speed-time 45 \
+  --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 900 \
+  "$INSTALLER_URL" -o "$TMP_INSTALLER"; then
+  echo "[ATYRO] Installer download failed after retries. Check network/DNS access to raw.githubusercontent.com and retry." >&2
+  exit 1
+fi
+[[ -s "$TMP_INSTALLER" ]] || { echo "[ATYRO] GitHub returned an empty installer file." >&2; exit 1; }
 bash -n "$TMP_INSTALLER"
 if [[ -t 1 && -r /dev/tty ]]; then
   bash "$TMP_INSTALLER" "$@" </dev/tty
