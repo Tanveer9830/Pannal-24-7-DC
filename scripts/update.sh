@@ -3,6 +3,9 @@ set -Eeuo pipefail
 [[ "$EUID" -eq 0 ]] || { echo "Run with sudo."; exit 1; }
 APP="/opt/atyro-presence"
 USER="atyro"
+LOG_FILE="/var/log/atyro-presence-update.log"
+install -m 0600 /dev/null "$LOG_FILE"
+exec > >(tee -a "$LOG_FILE") 2>&1
 [[ -d "$APP/.git" ]] || { echo "ATYRO PRESENCE not installed."; exit 1; }
 cd "$APP"
 
