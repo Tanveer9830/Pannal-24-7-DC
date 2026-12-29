@@ -9,6 +9,18 @@ APP_USER="atyro"
 
 fail(){ echo "[ATYRO] ERROR: $*" >&2; exit 1; }
 info(){ echo "[ATYRO] $*"; }
+retry(){
+  local max_attempts="$1"; shift
+  local attempt
+  for ((attempt=1; attempt<=max_attempts; attempt++)); do
+    if "$@"; then return 0; fi
+    if (( attempt < max_attempts )); then
+      info "Network operation failed; retrying ($attempt/$max_attempts)..."
+      sleep $((attempt * 3))
+    fi
+  done
+  return 1
+}
 
 [[ "$EUID" -eq 0 ]] || fail "Run with sudo."
 command -v apt-get >/dev/null || fail "Ubuntu 24.04 LTS or 26.04 LTS is required."
@@ -28,8 +40,17 @@ apt-get install -y ca-certificates curl git build-essential python3 pkg-config l
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
 if [[ "$NODE_MAJOR" != "24" && "$NODE_MAJOR" != "26" ]]; then
   info "Installing supported Node.js 26..."
-  curl --fail --location --silent --show-error https://deb.nodesource.com/setup_26.x -o /tmp/atyro-node-setup.sh
-  bash /tmp/atyro-node-setup.sh
+  NODE_SETUP_TMP="$(mktemp /tmp/atyro-node-setup.XXXXXX.sh)"
+  if ! retry 4 curl --fail --location --show-error --progress-bar \
+    --connect-timeout 20 --max-time 300 --speed-limit 1024 --speed-time 45 \
+    --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 900 \
+    https://deb.nodesource.com/setup_26.x -o "$NODE_SETUP_TMP"; then
+    rm -f "$NODE_SETUP_TMP"
+    fail "Could not download the NodeSource setup script after retries. Check VPS DNS/network access and try again."
+  fi
+  bash -n "$NODE_SETUP_TMP"
+  bash "$NODE_SETUP_TMP"
+  rm -f "$NODE_SETUP_TMP"
   apt-get install -y nodejs
 fi
 
@@ -41,13 +62,17 @@ chmod 750 "$DATA_DIR" "$BACKUP_DIR"
 
 if [[ -d "$APP_DIR/.git" ]]; then
   info "Existing checkout found. Updating application files and preserving data."
-  git -C "$APP_DIR" fetch --prune origin
+  retry 4 git -C "$APP_DIR" -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 fetch --prune origin || fail "GitHub fetch did not complete after retries. Check network access and rerun the installer."
   git -C "$APP_DIR" reset --keep origin/main
 elif [[ -e "$APP_DIR" ]]; then
   fail "$APP_DIR exists but is not a Git checkout. Move it aside before installing."
 else
   info "Cloning ATYRO PRESENCE..."
-  git clone --depth=1 "$REPO" "$APP_DIR"
+  clone_app(){
+    rm -rf "$APP_DIR"
+    git -c http.lowSpeedLimit=1024 -c http.lowSpeedTime=45 clone --depth=1 "$REPO" "$APP_DIR"
+  }
+  retry 4 clone_app || { rm -rf "$APP_DIR"; fail "GitHub clone did not complete after retries. Check network access and rerun the installer."; }
 fi
 
 if [[ ! -f "$APP_DIR/.env" ]]; then
@@ -89,7 +114,7 @@ chmod 600 "$APP_DIR/.env"
 
 cd "$APP_DIR"
 info "Installing dependencies as the unprivileged $APP_USER account..."
-runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm install
+runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm install --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --fetch-timeout=300000
 
 info "Running TypeScript checks, tests and production builds..."
 runuser -u "$APP_USER" -- env HOME="/home/$APP_USER" npm run lint
